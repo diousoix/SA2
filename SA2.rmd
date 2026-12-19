@@ -1,0 +1,158 @@
+---
+title: "SA2"
+author: "Joshua L. Hermosada"
+output:pdf_document:
+  toc: true
+  toc_depth: 3
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk\$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+# Part I. Dataset Exploration and Preparation
+
+## 1. Dataset Source, Context, and Relevant Variables
+
+* **Original Source:** The Abalone Dataset from the [UCI Machine Learning Repository](https://uci.edu), originally collected by Warwick J. Nash, Tracy L. Sellers, Simon R. Talbot, Andrew J. Cawthorn, and Wes B. Ford (1994) for the Marine Resources Division in Tasmania, Australia.
+* **Context:** Determining the age of an abalone traditionally requires cutting the shell through the cone, staining it, and counting the number of rings under a microscope—a time-consuming and destructive process. This dataset ($n = 4,177$ observations) records physical measurements that are easier to obtain to help model and predict abalone age.
+* **Relevant Variables:**
+  * `Sex`: Biological category (`M` = Male, `F` = Female, `I` = Infant).
+  * `Length`: Longest shell measurement (mm, scaled by dividing by 200).
+  * `Diameter`: Measurement perpendicular to length (mm, scaled by dividing by 200).
+  * `Height`: Height with meat in shell (mm, scaled by dividing by 200).
+  * `Whole_Weight`: Total weight of the whole abalone (grams, scaled by dividing by 200).
+  * `Shucked_Weight`: Weight of the meat (grams, scaled by dividing by 200).
+  * `Viscera_Weight`: Gut weight after bleeding (grams, scaled by dividing by 200).
+  * `Shell_Weight`: Weight after being dried (grams, scaled by dividing by 200).
+  * `Rings`: Number of shell rings (integer count; $\text{Age in years} \approx \text{Rings} + 1.5$).
+
+---
+
+## 2. Random Variables, Notation, and Measurement Scales
+
+We define four primary random variables from the dataset to support both continuous and discrete probability analyses:
+
+| Random Variable | Notation | Variable Name | Type | Measurement Scale |
+| :--- | :---: | :--- | :--- | :--- |
+| **Whole Weight** | $X$ | `Whole_Weight` | Continuous | **Ratio** (has a true zero; differences and ratios are meaningful) |
+| **Length** | $Y$ | `Length` | Continuous | **Ratio** (continuous physical length in scaled mm) |
+| **Shell Rings** | $Z$ | `Rings` | Discrete | **Ratio** (non-negative integer count with a true zero) |
+| **Biological Sex** | $S$ | `Sex` | Categorical | **Nominal** (mutually exclusive categories: $S \in \{\text{M}, \text{F}, \text{I}\}$) |
+
+---
+```
+## 3. Data Preparation and Quality Checks
+
+```{r data-prep}
+# Load required libraries
+library(ggplot2)
+library(dplyr)
+
+# 1. Load the dataset directly from UCI
+url <- "https://uci.edu"
+cols <- c("Sex", "Length", "Diameter", "Height", "Whole_Weight", 
+          "Shucked_Weight", "Viscera_Weight", "Shell_Weight", "Rings")
+
+abalone <- read.csv(url, header = FALSE, col.names = cols)
+abaloneSex <- as.factor(abaloneSex)
+
+# Verify dimensions
+cat("Dataset dimensions:", nrow(abalone), "rows and", ncol(abalone), "columns\n")
+
+# 2. Check for missing values (NAs)
+cat("Total missing values:", sum(is.na(abalone)), "\n")
+
+# 3. Check for exact duplicate rows
+cat("Total duplicate rows:", sum(duplicated(abalone)), "\n")
+
+# 4. Summary statistics to inspect ranges
+summary(abalone)
+
+# Check A: Zero or negative physical measurements
+zero_height <- subset(abalone, Height == 0)
+cat("Rows with Height == 0:", nrow(zero_height), "\n")
+print(zero_height)
+
+# Check B: Extreme Height outliers (Height > 0.5)
+extreme_height <- subset(abalone, Height > 0.5)
+cat("Rows with extreme Height (> 0.5):", nrow(extreme_height), "\n")
+print(extreme_height)
+
+# Check C: Component weights exceeding Whole_Weight
+weight_anomalies <- subset(abalone, (Shucked_Weight + Viscera_Weight + Shell_Weight) > Whole_Weight)
+cat("Rows where sum of parts > Whole_Weight:", nrow(weight_anomalies), "\n")
+```
+
+### Data Quality Interpretation
+* **Missing & Duplicate Values:** There are **0 missing values** (`NA`) and **0 exact duplicate records** across all 4,177 rows.
+* **Unusual Values:**
+  * **Zero Height:** Two observations (rows 1258 and 3997) record `Height = 0`, which is physically impossible for an intact abalone and reflects rounding or measurement error.
+  * **Extreme Outliers:** Two observations (rows 1418 and 2052) show unusually large heights (`0.515` and `1.130`, compared to a median of `0.140`), likely decimal-point entry errors.
+  * **Weight Discrepancies:** A small subset of rows shows component weights slightly exceeding `Whole_Weight`, attributable to minor moisture loss or scale precision limits between weighing stages. All 4,177 observations are retained here to preserve the standard benchmark dataset.
+
+---
+```
+## 4. Descriptive Statistics and Visualizations
+
+```{r desc-stats}
+# Descriptive statistics table for key random variables
+desc_stats <- abalone %>%
+  summarise(
+    Variable = c("Whole_Weight (X)", "Length (Y)", "Rings (Z)"),
+    Mean = round(c(mean(Whole_Weight), mean(Length), mean(Rings)), 4),
+    SD = round(c(sd(Whole_Weight), sd(Length), sd(Rings)), 4),
+    Median = round(c(median(Whole_Weight), median(Length), median(Rings)), 4),
+    IQR = round(c(IQR(Whole_Weight), IQR(Length), IQR(Rings)), 4),
+    Min = round(c(min(Whole_Weight), min(Length), min(Rings)), 4),
+    Max = round(c(max(Whole_Weight), max(Length), max(Rings)), 4)
+  )
+
+knitr::kable(desc_stats, caption = "Summary Statistics for Key Abalone Random Variables")
+
+# Frequency and proportion table for Sex (S)
+sex_table <- data.frame(
+  Sex = names(table(abalone\$Sex)),
+  Count = as.numeric(table(abalone\$Sex)),
+  Proportion = round(as.numeric(prop.table(table(abalone\$Sex))), 4)
+)
+knitr::kable(sex_table, caption = "Frequency Distribution of Biological Sex (S)")
+```
+
+```{r visualizations, fig.width=7, fig.height=4}
+# Visualization 1: Histogram & Density of Whole Weight (X)
+ggplot(abalone, aes(x = Whole_Weight)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 35, fill = "#2b5c8f", color = "white", alpha = 0.8) +
+  geom_density(color = "#d95f02", linewidth = 1.2) +
+  labs(title = "Distribution of Abalone Whole Weight (X)",
+       x = "Whole Weight (scaled grams)", y = "Density") +
+  theme_minimal()
+
+# Visualization 2: Histogram & Density of Length (Y)
+ggplot(abalone, aes(x = Length)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 30, fill = "#1b9e77", color = "white", alpha = 0.8) +
+  geom_density(color = "#d95f02", linewidth = 1.2) +
+  labs(title = "Distribution of Abalone Length (Y)",
+       x = "Length (scaled mm)", y = "Density") +
+  theme_minimal()
+
+# Visualization 3: Bar Chart of Rings (Z)
+ggplot(abalone, aes(x = Rings)) +
+  geom_bar(fill = "#7570b3", color = "white") +
+  labs(title = "Distribution of Shell Rings (Z)",
+       x = "Number of Rings", y = "Frequency") +
+  theme_minimal()
+
+# Visualization 4: Boxplot of Whole Weight across Sex (S)
+ggplot(abalone, aes(x = Sex, y = Whole_Weight, fill = Sex)) +
+  geom_boxplot(alpha = 0.8) +
+  labs(title = "Whole Weight by Biological Sex",
+       x = "Sex (F = Female, I = Infant, M = Male)", y = "Whole Weight (scaled grams)") +
+  theme_minimal()
+```
+
+### Statistical Interpretations
+* **Whole Weight ($X$):** Right-skewed ($\text{Mean} = 0.8287 > \text{Median} = 0.7995$, $\text{SD} = 0.4904$), indicating most specimens have moderate weights while a smaller tail extends up to $2.8255$.
+* **Length ($Y$):** Slightly left-skewed ($\text{Mean} = 0.5240 < \text{Median} = 0.5450$, $\text{SD} = 0.1201$), clustering tightly between $0.45$ and $0.62$.
+* **Rings ($Z$):** Right-skewed discrete distribution centered at a median of $9$ rings ($\text{Mean} = 9.9337$, $\text{SD} = 3.2242$, $\text{IQR} = 3$), corresponding to a typical specimen age of roughly $10.5\text{–}11.5$ years.
+* **Sex ($S$):** Fairly balanced across Males ($36.58\%$), Infants ($32.13\%$), and Females ($31.29\%$), with Infants exhibiting noticeably lower median weights than mature Males and Females.
