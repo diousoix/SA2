@@ -1,47 +1,57 @@
 ---
 title: "SA2"
 author: "Joshua L. Hermosada"
-output:pdf_document:
-  toc: true
-  toc_depth: 3
+output:
+  pdf_document:
+    toc: true
+header-includes:
+  - \usepackage{xcolor}
+  - \usepackage{sectsty}
+  - \definecolor{barbiepink}{HTML}{E0218A}
+  - \definecolor{deepberry}{HTML}{9E1963}
+  - \definecolor{softblush}{HTML}{FFF0F5}
+  - \allsectionsfont{\color{barbiepink}}
+  - \let\oldtitle\title
+  - \renewcommand{\title}[1]{\oldtitle{\color{barbiepink}\textbf{#1}}}
+  - \usepackage{hyperref}
+  - \hypersetup{colorlinks=true, linkcolor=deepberry, urlcolor=barbiepink}
 ---
 
 ```{r setup, include=FALSE}
-knitr::opts_chunk\$set(echo = TRUE, warning = FALSE, message = FALSE)
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
 ```
 
 # Part I. Dataset Exploration and Preparation
 
 ## 1. Dataset Source, Context, and Relevant Variables
 
-* **Original Source:** The Abalone Dataset from the [UCI Machine Learning Repository](https://uci.edu), originally collected by Warwick J. Nash, Tracy L. Sellers, Simon R. Talbot, Andrew J. Cawthorn, and Wes B. Ford (1994) for the Marine Resources Division in Tasmania, Australia.
-* **Context:** Determining the age of an abalone traditionally requires cutting the shell through the cone, staining it, and counting the number of rings under a microscope—a time-consuming and destructive process. This dataset ($n = 4,177$ observations) records physical measurements that are easier to obtain to help model and predict abalone age.
+* **Original Source:** The **Diamonds Dataset** bundled in the `ggplot2` R package (originally compiled from retail diamond market listings, e.g., Tiffany & Co. / Loose Diamonds data).
+* **Context:** Diamond pricing depends on both physical size and craftsmanship quality (the "4 Cs": Carat, Cut, Color, and Clarity). This dataset (\(n = 53,940\) observations) records physical dimensions, quality grades, and retail prices of round-cut diamonds, making it ideal for modeling nonnegative skewed distributions, bivariate relationships, and conditional expectations.
 * **Relevant Variables:**
-  * `Sex`: Biological category (`M` = Male, `F` = Female, `I` = Infant).
-  * `Length`: Longest shell measurement (mm, scaled by dividing by 200).
-  * `Diameter`: Measurement perpendicular to length (mm, scaled by dividing by 200).
-  * `Height`: Height with meat in shell (mm, scaled by dividing by 200).
-  * `Whole_Weight`: Total weight of the whole abalone (grams, scaled by dividing by 200).
-  * `Shucked_Weight`: Weight of the meat (grams, scaled by dividing by 200).
-  * `Viscera_Weight`: Gut weight after bleeding (grams, scaled by dividing by 200).
-  * `Shell_Weight`: Weight after being dried (grams, scaled by dividing by 200).
-  * `Rings`: Number of shell rings (integer count; $\text{Age in years} \approx \text{Rings} + 1.5$).
+  * `price`: Retail price in US dollars (\$326 to \$18,823; strictly nonnegative).
+  * `carat`: Weight of the diamond (0.20 to 5.01 carats; strictly nonnegative).
+  * `cut`: Quality of the cut (`Fair`, `Good`, `Very Good`, `Premium`, `Ideal`).
+  * `color`: Diamond color grade, from `D` (best/colorless) to `J` (worst/tinted).
+  * `clarity`: Measurement of how clear the diamond is, from `I1` (worst) to `IF` (internally flawless).
+  * `x`, `y`, `z`: Length, width, and depth in millimeters.
+  * `depth`: Total depth percentage \(= \frac{2z}{x + y}\).
+  * `table`: Width of the top of the diamond relative to its widest point (in percent).
 
 ---
 
 ## 2. Random Variables, Notation, and Measurement Scales
 
-We define four primary random variables from the dataset to support both continuous and discrete probability analyses:
+We define four primary random variables from the dataset to support continuous, nonnegative, and categorical probability analyses:
 
 | Random Variable | Notation | Variable Name | Type | Measurement Scale |
 | :--- | :---: | :--- | :--- | :--- |
-| **Whole Weight** | $X$ | `Whole_Weight` | Continuous | **Ratio** (has a true zero; differences and ratios are meaningful) |
-| **Length** | $Y$ | `Length` | Continuous | **Ratio** (continuous physical length in scaled mm) |
-| **Shell Rings** | $Z$ | `Rings` | Discrete | **Ratio** (non-negative integer count with a true zero) |
-| **Biological Sex** | $S$ | `Sex` | Categorical | **Nominal** (mutually exclusive categories: $S \in \{\text{M}, \text{F}, \text{I}\}$) |
+| **Retail Price** | \(X\) | `price` | Continuous (Nonnegative) | **Ratio** (true zero; differences and ratios are meaningful) |
+| **Carat Weight** | \(Y\) | `carat` | Continuous (Nonnegative) | **Ratio** (physical mass in carats with a true zero) |
+| **Table Percentage** | \(Z\) | `table` | Continuous | **Ratio** (proportional top-facet width percentage) |
+| **Cut Quality** | \(C\) | `cut` | Categorical (Ordinal) | **Ordinal** (\(C \in \{\text{Fair}, \text{Good}, \text{Very Good}, \text{Premium}, \text{Ideal}\}\)) |
 
 ---
-```
+
 ## 3. Data Preparation and Quality Checks
 
 ```{r data-prep}
@@ -49,110 +59,886 @@ We define four primary random variables from the dataset to support both continu
 library(ggplot2)
 library(dplyr)
 
-# 1. Load the dataset directly from UCI
-url <- "https://uci.edu"
-cols <- c("Sex", "Length", "Diameter", "Height", "Whole_Weight", 
-          "Shucked_Weight", "Viscera_Weight", "Shell_Weight", "Rings")
-
-abalone <- read.csv(url, header = FALSE, col.names = cols)
-abaloneSex <- as.factor(abaloneSex)
+# 1. Load the built-in diamonds dataset
+data("diamonds", package = "ggplot2")
 
 # Verify dimensions
-cat("Dataset dimensions:", nrow(abalone), "rows and", ncol(abalone), "columns\n")
+cat("Dataset dimensions:", nrow(diamonds), "rows and", ncol(diamonds), "columns\n")
 
 # 2. Check for missing values (NAs)
-cat("Total missing values:", sum(is.na(abalone)), "\n")
+cat("Total missing values:", sum(is.na(diamonds)), "\n")
 
 # 3. Check for exact duplicate rows
-cat("Total duplicate rows:", sum(duplicated(abalone)), "\n")
+cat("Total duplicate rows:", sum(duplicated(diamonds)), "\n")
 
-# 4. Summary statistics to inspect ranges
-summary(abalone)
+# 4. Summary statistics to inspect variable ranges
+summary(diamonds)
 
-# Check A: Zero or negative physical measurements
-zero_height <- subset(abalone, Height == 0)
-cat("Rows with Height == 0:", nrow(zero_height), "\n")
-print(zero_height)
+# Check A: Zero or negative physical dimensions (x, y, or z <= 0)
+zero_dims <- subset(diamonds, x <= 0 | y <= 0 | z <= 0)
+cat("Rows with zero physical dimensions (x, y, or z == 0):", nrow(zero_dims), "\n")
+print(zero_dims[, c("carat", "cut", "price", "x", "y", "z")])
 
-# Check B: Extreme Height outliers (Height > 0.5)
-extreme_height <- subset(abalone, Height > 0.5)
-cat("Rows with extreme Height (> 0.5):", nrow(extreme_height), "\n")
-print(extreme_height)
-
-# Check C: Component weights exceeding Whole_Weight
-weight_anomalies <- subset(abalone, (Shucked_Weight + Viscera_Weight + Shell_Weight) > Whole_Weight)
-cat("Rows where sum of parts > Whole_Weight:", nrow(weight_anomalies), "\n")
+# Check B: Nonnegativity check for price and carat
+cat("Rows with price <= 0 or carat <= 0:", nrow(subset(diamonds, price <= 0 | carat <= 0)), "\n")
 ```
 
 ### Data Quality Interpretation
-* **Missing & Duplicate Values:** There are **0 missing values** (`NA`) and **0 exact duplicate records** across all 4,177 rows.
+* **Missing Values:** There are **0 missing values** (`NA`) across all 53,940 observations and 10 variables.
+* **Duplicate Rows:** There are **146 exact duplicate rows** (about \(0.27\%\) of the dataset), which can naturally occur when multiple identical mass-graded diamonds share the exact same weight, dimensions, grade, and list price.
 * **Unusual Values:**
-  * **Zero Height:** Two observations (rows 1258 and 3997) record `Height = 0`, which is physically impossible for an intact abalone and reflects rounding or measurement error.
-  * **Extreme Outliers:** Two observations (rows 1418 and 2052) show unusually large heights (`0.515` and `1.130`, compared to a median of `0.140`), likely decimal-point entry errors.
-  * **Weight Discrepancies:** A small subset of rows shows component weights slightly exceeding `Whole_Weight`, attributable to minor moisture loss or scale precision limits between weighing stages. All 4,177 observations are retained here to preserve the standard benchmark dataset.
+  * **Nonnegativity:** All 53,940 records have strictly positive `price` (\(\min = \$326\)) and `carat` (\(\min = 0.20\)), making them immediately valid for nonnegative random variable transformations.
+  * **Zero Dimensions:** Twenty rows record `0` for at least one physical dimension (`x`, `y`, or `z`), representing unrecorded physical measurements. Since our core analysis focuses on `price`, `carat`, and `cut` (all valid across every row), all 53,940 observations are retained.
 
 ---
-```
+
 ## 4. Descriptive Statistics and Visualizations
 
 ```{r desc-stats}
-# Descriptive statistics table for key random variables
-desc_stats <- abalone %>%
-  summarise(
-    Variable = c("Whole_Weight (X)", "Length (Y)", "Rings (Z)"),
-    Mean = round(c(mean(Whole_Weight), mean(Length), mean(Rings)), 4),
-    SD = round(c(sd(Whole_Weight), sd(Length), sd(Rings)), 4),
-    Median = round(c(median(Whole_Weight), median(Length), median(Rings)), 4),
-    IQR = round(c(IQR(Whole_Weight), IQR(Length), IQR(Rings)), 4),
-    Min = round(c(min(Whole_Weight), min(Length), min(Rings)), 4),
-    Max = round(c(max(Whole_Weight), max(Length), max(Rings)), 4)
-  )
-
-knitr::kable(desc_stats, caption = "Summary Statistics for Key Abalone Random Variables")
-
-# Frequency and proportion table for Sex (S)
-sex_table <- data.frame(
-  Sex = names(table(abalone\$Sex)),
-  Count = as.numeric(table(abalone\$Sex)),
-  Proportion = round(as.numeric(prop.table(table(abalone\$Sex))), 4)
+# Descriptive statistics table for key quantitative random variables
+desc_stats <- data.frame(
+  Variable = c("Price (X)", "Carat (Y)", "Table % (Z)"),
+  Mean = round(c(mean(diamonds$price), mean(diamonds$carat), mean(diamonds$table)), 4),
+  SD = round(c(sd(diamonds$price), sd(diamonds$carat), sd(diamonds$table)), 4),
+  Median = round(c(median(diamonds$price), median(diamonds$carat), median(diamonds$table)), 4),
+  IQR = round(c(IQR(diamonds$price), IQR(diamonds$carat), IQR(diamonds$table)), 4),
+  Min = round(c(min(diamonds$price), min(diamonds$carat), min(diamonds$table)), 4),
+  Max = round(c(max(diamonds$price), max(diamonds$carat), max(diamonds$table)), 4)
 )
-knitr::kable(sex_table, caption = "Frequency Distribution of Biological Sex (S)")
+
+knitr::kable(desc_stats, caption = "Summary Statistics for Key Diamonds Random Variables")
+
+# Frequency and proportion table for Cut (C)
+cut_table <- data.frame(
+  Cut = names(table(diamonds$cut)),
+  Count = as.numeric(table(diamonds$cut)),
+  Proportion = round(as.numeric(prop.table(table(diamonds$cut))), 4)
+)
+knitr::kable(cut_table, caption = "Frequency Distribution of Diamond Cut Quality (C)")
 ```
 
 ```{r visualizations, fig.width=7, fig.height=4}
-# Visualization 1: Histogram & Density of Whole Weight (X)
-ggplot(abalone, aes(x = Whole_Weight)) +
-  geom_histogram(aes(y = after_stat(density)), bins = 35, fill = "#2b5c8f", color = "white", alpha = 0.8) +
-  geom_density(color = "#d95f02", linewidth = 1.2) +
-  labs(title = "Distribution of Abalone Whole Weight (X)",
-       x = "Whole Weight (scaled grams)", y = "Density") +
-  theme_minimal()
+# Custom Barbie theme for all ggplot visualizations
+theme_barbie <- function() {
+  theme_minimal() +
+    theme(
+      plot.background = element_rect(fill = "#FFF7FA", color = NA),
+      panel.background = element_rect(fill = "#FFF0F5", color = "#FFB6C1"),
+      panel.grid.major = element_line(color = "#FFD1DC"),
+      panel.grid.minor = element_blank(),
+      plot.title = element_text(color = "#E0218A", face = "bold", size = 13),
+      axis.title = element_text(color = "#9E1963", face = "bold"),
+      axis.text = element_text(color = "#7A104B")
+    )
+}
 
-# Visualization 2: Histogram & Density of Length (Y)
-ggplot(abalone, aes(x = Length)) +
-  geom_histogram(aes(y = after_stat(density)), bins = 30, fill = "#1b9e77", color = "white", alpha = 0.8) +
-  geom_density(color = "#d95f02", linewidth = 1.2) +
-  labs(title = "Distribution of Abalone Length (Y)",
-       x = "Length (scaled mm)", y = "Density") +
-  theme_minimal()
+barbie_palette <- c("#FFC0CB", "#FF85A2", "#FF4785", "#E0218A", "#9E1963")
 
-# Visualization 3: Bar Chart of Rings (Z)
-ggplot(abalone, aes(x = Rings)) +
-  geom_bar(fill = "#7570b3", color = "white") +
-  labs(title = "Distribution of Shell Rings (Z)",
-       x = "Number of Rings", y = "Frequency") +
-  theme_minimal()
+# Visualization 1: Histogram & Density of Price (X)
+ggplot(diamonds, aes(x = price)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 40, fill = "#FF69B4", color = "white", alpha = 0.85) +
+  geom_density(color = "#9E1963", linewidth = 1.2) +
+  labs(title = "Distribution of Diamond Retail Price (X)",
+       x = "Price (USD)", y = "Density") +
+  theme_barbie()
 
-# Visualization 4: Boxplot of Whole Weight across Sex (S)
-ggplot(abalone, aes(x = Sex, y = Whole_Weight, fill = Sex)) +
-  geom_boxplot(alpha = 0.8) +
-  labs(title = "Whole Weight by Biological Sex",
-       x = "Sex (F = Female, I = Infant, M = Male)", y = "Whole Weight (scaled grams)") +
-  theme_minimal()
+# Visualization 2: Histogram & Density of Carat (Y)
+ggplot(diamonds, aes(x = carat)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 35, fill = "#FF85A2", color = "white", alpha = 0.85) +
+  geom_density(color = "#8B005D", linewidth = 1.2) +
+  labs(title = "Distribution of Diamond Carat Weight (Y)",
+       x = "Carat Weight", y = "Density") +
+  theme_barbie()
+
+# Visualization 3: Bar Chart of Cut Quality (C)
+ggplot(diamonds, aes(x = cut, fill = cut)) +
+  geom_bar(show.legend = FALSE, color = "white") +
+  scale_fill_manual(values = barbie_palette) +
+  labs(title = "Distribution of Diamond Cut Quality (C)",
+       x = "Cut Quality", y = "Frequency") +
+  theme_barbie()
+
+# Visualization 4: Boxplot of Price across Cut Quality (C)
+ggplot(diamonds, aes(x = cut, y = price, fill = cut)) +
+  geom_boxplot(alpha = 0.85, color = "#8B005D", outlier.color = "#E0218A", show.legend = FALSE) +
+  scale_fill_manual(values = barbie_palette) +
+  labs(title = "Diamond Price by Cut Quality",
+       x = "Cut Quality", y = "Price (USD)") +
+  theme_barbie()
 ```
 
 ### Statistical Interpretations
-* **Whole Weight ($X$):** Right-skewed ($\text{Mean} = 0.8287 > \text{Median} = 0.7995$, $\text{SD} = 0.4904$), indicating most specimens have moderate weights while a smaller tail extends up to $2.8255$.
-* **Length ($Y$):** Slightly left-skewed ($\text{Mean} = 0.5240 < \text{Median} = 0.5450$, $\text{SD} = 0.1201$), clustering tightly between $0.45$ and $0.62$.
-* **Rings ($Z$):** Right-skewed discrete distribution centered at a median of $9$ rings ($\text{Mean} = 9.9337$, $\text{SD} = 3.2242$, $\text{IQR} = 3$), corresponding to a typical specimen age of roughly $10.5\text{–}11.5$ years.
-* **Sex ($S$):** Fairly balanced across Males ($36.58\%$), Infants ($32.13\%$), and Females ($31.29\%$), with Infants exhibiting noticeably lower median weights than mature Males and Females.
+* **Retail Price (\(X\)):** Heavily right-skewed (\(\text{Mean} = \$3,932.80 > \text{Median} = \$2,401.00\), \(\text{SD} = \$3,989.44\), \(\text{IQR} = \$4,374.25\)), showing that most diamonds are priced under \(\$5,000\) while a long right tail reaches up to \(\$18,823\).
+* **Carat Weight (\(Y\)):** Right-skewed with noticeable spikes at common commercial benchmarks such as \(0.50\), \(0.70\), \(1.00\), and \(1.50\) carats (\(\text{Mean} = 0.7979\), \(\text{Median} = 0.7000\), \(\text{SD} = 0.4740\)).
+* **Table Percentage (\(Z\)):** Roughly symmetric and tightly concentrated around its center (\(\text{Mean} = 57.46\%\), \(\text{Median} = 57.00\%\), \(\text{SD} = 2.23\%\)).
+* **Cut Quality (\(C\)):** Skewed toward higher craftsmanship grades, with `Ideal` ($39.95\%$), `Premium` ($25.57\%$), and `Very Good` ($22.40\%$) accounting for nearly $88\%$ of all diamonds. Interestingly, median price does not strictly increase with cut quality because larger carat weights are more common in `Premium` and `Fair` cuts.
+---
+
+# Part II. Functions of Random Variables
+
+## 1. Random Variable Definition and Empirical Distribution
+
+Let $X$ denote the **Retail Price** (`price`, in US dollars) of a randomly selected diamond from the dataset ($n = 53,940$). Since $X > 0$ for all observations ($X \in [326, 18823]$), $X$ is a strictly nonnegative quantitative random variable.
+
+Using the observed sample $x_1, x_2, \dots, x_n$, the **Empirical Cumulative Distribution Function (ECDF)** $\widehat{F}_X(x)$ assigns probability mass $\frac{1}{n}$ to each observation and is defined as:
+
+$$\widehat{F}_X(x) = \frac{1}{n} \sum_{i=1}^{n} \mathbb{I}(x_i \leq x)$$
+
+where $\mathbb{I}(x_i \leq x) = 1$ if $x_i \leq x$ and $0$ otherwise.
+
+---
+
+## 2. Meaningful Transformation $Y = g(X)$
+
+Because diamond retail prices are heavily right-skewed across several orders of magnitude, a logarithmic transformation is standard in econometric and statistical modeling to stabilize variance and compress extreme right-tail values. Define the transformed random variable $Y$:
+
+$$Y = g(X) = \ln(1 + X)$$
+
+Since $X \geq 326 > 0$, $g(x) = \ln(1 + x)$ is strictly increasing and differentiable on the support of $X$, mapping $X \in [326, 18823]$ onto $Y \in [\ln(327), \ln(18824)] \approx [5.7900, 9.8429]$.
+
+---
+
+## 3. Cumulative Distribution Function (CDF) Derivation
+
+To relate the CDF of $Y$, denoted $F_Y(y) = P(Y \leq y)$, to the CDF of $X$, we substitute $Y = \ln(1 + X)$ and solve the inequality for $X$:
+
+$$
+\begin{aligned}
+F_Y(y) &= P(Y \leq y) \\
+       &= P\big(\ln(1 + X) \leq y\big)
+\end{aligned}
+$$
+
+Because the natural exponential function $h(u) = e^u$ is strictly increasing across $\mathbb{R}$, exponentiating both sides preserves the inequality direction:
+
+$$
+\begin{aligned}
+F_Y(y) &= P\big(1 + X \leq e^y\big) \\
+       &= P\big(X \leq e^y - 1\big) \\
+       &= F_X(e^y - 1), \quad y \geq 0
+\end{aligned}
+$$
+
+For $y < 0$, since $X \geq 0$ implies $1 + X \geq 1$ and $Y = \ln(1+X) \geq 0$, we have $F_Y(y) = 0$. Differentiating with respect to $y$ (when $X$ is modeled continuously with PDF $f_X$) yields the corresponding density relationship $f_Y(y) = f_X(e^y - 1)e^y$ for $y \geq 0$.
+
+---
+
+## 4. Expected Values and Variances (LOTUS)
+
+Using the empirical distribution (which places weight $\frac{1}{n}$ at each observed $x_i$), the **Law of the Unconscious Statistician (LOTUS)** states that for any measurable function $g(X)$:
+
+$$E[g(X)] = \sum_{x} g(x) P(X = x) = \frac{1}{n} \sum_{i=1}^{n} g(x_i)$$
+
+```{r part2-moments}
+# Define X (price) and Y = ln(1 + X)
+X <- diamonds$price
+Y <- log(1 + X)
+n <- length(X)
+
+# 1. Expected value E[X]
+E_X <- mean(X)
+
+# 2. E[g(X)] = E[ln(1 + X)] via LOTUS
+E_gX <- (1 / n) * sum(log(1 + X))
+
+# 3. Second raw moment E[X^2] via LOTUS
+E_X2 <- (1 / n) * sum(X^2)
+
+# 4. Variance of X: Var(X) = E[X^2] - (E[X])^2
+# Note: Multiplying by n/(n-1) gives sample variance s^2; here we show exact empirical population Var(X)
+Var_X <- E_X2 - (E_X)^2
+
+# 5. Variance of Y: Var(Y) = E[Y^2] - (E[Y])^2
+E_Y2 <- (1 / n) * sum(Y^2)
+Var_Y <- E_Y2 - (E_gX)^2
+
+# Summary table of moments
+moments_table <- data.frame(
+  Quantity = c("E[X]", "E[g(X)] = E[ln(1 + X)]", "E[X^2]", "Var(X)", "Var(Y)"),
+  Formula = c(
+    "(1/n) sum(x_i)",
+    "(1/n) sum(ln(1 + x_i))",
+    "(1/n) sum(x_i^2)",
+    "E[X^2] - (E[X])^2",
+    "E[Y^2] - (E[Y])^2"
+  ),
+  Value = round(c(E_X, E_gX, E_X2, Var_X, Var_Y), 4)
+)
+
+knitr::kable(moments_table, caption = "Empirical Expectations and Variances for X and Y = ln(1 + X)")
+```
+
+### Statistical Interpretations
+* **$E[X] = \$3,932.80$:** The average retail price of a diamond in the dataset is $\$3,932.80$.
+* **$E[g(X)] = E[\ln(1 + X)] = 7.7871$:** By LOTUS, the expected log-transformed price is $7.7871$ log-dollars. Notice that $E[\ln(1 + X)] = 7.7871 < \ln(1 + E[X]) = \ln(3933.80) = 8.2774$, which empirically confirms **Jensen's Inequality** ($E[g(X)] \leq g(E[X])$) for the concave function $g(x) = \ln(1 + x)$.
+* **$E[X^2] = 31,382,226.40\text{ USD}^2$:** The second raw moment measures the average squared price and combines both the center and spread of the distribution.
+* **$\text{Var}(X) = 15,915,334.77\text{ USD}^2$:** The variance of raw prices is huge ($\text{SD}(X) = \$3,989.40$), reflecting extreme dispersion caused by luxury high-carat diamonds.
+* **$\text{Var}(Y) = 1.0282\text{ (log-USD)}^2$:** Applying $g(X) = \ln(1 + X)$ dramatically compresses the variance down to $1.0282$ ($\text{SD}(Y) = 1.0140$), confirming that the log transformation stabilizes spread.
+
+---
+
+## 5. Empirical Moment Generating Function (MGF)
+
+The empirical Moment Generating Function of $X$ is defined as:
+
+$$\widehat{M}_X(t) = \frac{1}{n} \sum_{i=1}^{n} e^{t x_i}$$
+
+Because $x_i$ reaches $\$18,823$, $e^{t x_i}$ grows rapidly for positive $t$ (causing numerical overflow for large $t$). Therefore, we evaluate $\widehat{M}_X(t)$ at small values of $t$ centered around $t = 0$.
+
+```{r part2-mgf}
+# Define empirical MGF function
+M_hat <- function(t, values) {
+  sapply(t, function(val) mean(exp(val * values)))
+}
+
+# Selected values of t near 0 to avoid overflow from large X values
+t_vals <- c(-0.0005, -0.0002, -0.0001, 0, 0.0001, 0.0002, 0.0003)
+mgf_vals <- M_hat(t_vals, X)
+
+mgf_table <- data.frame(
+  t = format(t_vals, scientific = FALSE),
+  M_hat_X = round(mgf_vals, 6)
+)
+
+knitr::kable(mgf_table, col.names = c("t", "Empirical MGF M_hat_X(t)"),
+             caption = "Empirical Moment Generating Function Evaluated at Selected t")
+
+# Verify derivative relationship numerically using central finite differences around t = 0
+h <- 1e-6
+first_deriv_0 <- (M_hat(h, X) - M_hat(-h, X)) / (2 * h)
+second_deriv_0 <- (M_hat(h, X) - 2 * M_hat(0, X) + M_hat(-h, X)) / (h^2)
+
+cat("Numerical M'_X(0):", round(first_deriv_0, 4), "vs. Exact E[X]:", round(E_X, 4), "\n")
+cat("Numerical M''_X(0):", round(second_deriv_0, 2), "vs. Exact E[X^2]:", round(E_X2, 2), "\n")
+```
+
+### Relationship Between MGF Derivatives at Zero and Moments
+Expanding $e^{tX}$ as a Maclaurin series and taking expectations gives:
+
+$$M_X(t) = E[e^{tX}] = 1 + t E[X] + \frac{t^2}{2!} E[X^2] + \frac{t^3}{3!} E[X^3] + \cdots$$
+
+Differentiating with respect to $t$ and evaluating at $t = 0$ isolates each raw moment:
+1. **First Derivative ($k = 1$):**
+   $$M'_X(t) = \frac{d}{dt} E[e^{tX}] = E[X e^{tX}] \implies M'_X(0) = E[X] = 3,932.80$$
+2. **Second Derivative ($k = 2$):**
+   $$M''_X(t) = \frac{d^2}{dt^2} E[e^{tX}] = E[X^2 e^{tX}] \implies M''_X(0) = E[X^2] = 31,382,226.40$$
+
+As verified computationally above, the numerical first and second derivatives of $\widehat{M}_X(t)$ at $t = 0$ match $E[X]$ and $E[X^2]$ directly.
+
+---
+
+## 6. Comparative Visualizations: Original vs. Transformed Distributions
+
+```{r part2-plots, fig.width=7, fig.height=4}
+# Plot 1: Side-by-side Density Comparison (Original X vs. Transformed Y)
+df_comp <- rbind(
+  data.frame(Value = X, Variable = "Original: X = Price (USD)"),
+  data.frame(Value = Y, Variable = "Transformed: Y = ln(1 + Price)")
+)
+
+ggplot(df_comp, aes(x = Value, fill = Variable)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 35, color = "white", alpha = 0.85, show.legend = FALSE) +
+  geom_density(color = "#8B005D", linewidth = 1.1) +
+  facet_wrap(~ Variable, scales = "free") +
+  scale_fill_manual(values = c("#FF69B4", "#E0218A")) +
+  labs(title = "Original Price (X) vs. Log-Transformed Price Y = ln(1 + X)",
+       x = "Value", y = "Density") +
+  theme_barbie() +
+  theme(strip.text = element_text(color = "#9E1963", face = "bold", size = 10))
+
+# Plot 2: Empirical CDF Comparison F_hat_X(x) vs. F_hat_Y(y)
+ggplot(data.frame(Y = Y), aes(x = Y)) +
+  stat_ecdf(geom = "step", color = "#E0218A", linewidth = 1.2) +
+  labs(title = "Empirical Cumulative Distribution Function F_Y(y) of Y = ln(1 + X)",
+       x = "y = ln(1 + Price)", y = "Empirical CDF F_Y(y)") +
+  theme_barbie()
+
+# Plot 3: Empirical MGF Curve near t = 0
+t_grid <- seq(-0.0005, 0.0003, length.out = 100)
+df_mgf_plot <- data.frame(t = t_grid, M_t = M_hat(t_grid, X))
+
+ggplot(df_mgf_plot, aes(x = t, y = M_t)) +
+  geom_line(color = "#E0218A", linewidth = 1.3) +
+  geom_point(data = data.frame(t = 0, M_t = 1), color = "#8B005D", size = 3.5) +
+  annotate("text", x = -0.00015, y = 1.6, label = "M(0) = 1\nSlope M'(0) = E[X]",
+           color = "#9E1963", fontface = "bold", size = 3.5) +
+  labs(title = "Empirical Moment Generating Function M_X(t) Around t = 0",
+       x = "t", y = "M_X(t)") +
+  theme_barbie()
+```
+
+### Visual Takeaways
+* **Skewness & Symmetry:** The side-by-side histogram clearly shows how $X$ is severely right-skewed with a long upper tail, whereas $Y = \ln(1 + X)$ produces a much more balanced, symmetric, bimodal-like distribution centered near $7.8$.
+* **ECDF Smoothness:** The empirical CDF $\widehat{F}_Y(y)$ rises smoothly from $0$ to $1$ across $y \in [5.79, 9.84]$, confirming that the transformation eliminates extreme horizontal stretching.
+* **MGF Convexity:** The plot of $\widehat{M}_X(t)$ passes through $(0, 1)$, is strictly positive and convex, and rises steeply for $t > 0$ due to the positive skewness and large second moment of diamond prices.
+---
+
+# Part III. Joint and Marginal Distributions
+
+## 1. Variable Selection and Quantile-Based Discretization
+
+To study the bivariate relationship between diamond size and market value, we select our two primary quantitative variables:
+* **$X_1$ (`carat`):** Diamond weight in carats.
+* **$X_2$ (`price`):** Retail price in US dollars.
+
+### Discretization Procedure
+Because both `carat` and `price` are continuous measurements, we discretize each variable into three ordered categories (**Low**, **Medium**, and **High**) using empirical **tertiles** (the $33.33\%$ and $66.67\%$ sample quantiles, $Q_{1/3}$ and $Q_{2/3}$). Using quantile-based cutoffs ensures roughly equal marginal probability mass across the three tiers while preserving the natural ordering of the data.
+
+Let $U \in \{1, 2, 3\}$ represent discretized **Carat Tier** and $V \in \{1, 2, 3\}$ represent discretized **Price Tier**, where $1 = \text{Low}$, $2 = \text{Medium}$, and $3 = \text{High}$.
+
+```{r part3-discretize}
+# Compute exact 33.33% and 66.67% tertile cutoffs for Carat and Price
+carat_cuts <- quantile(diamonds$carat, probs = c(0, 1/3, 2/3, 1))
+price_cuts <- quantile(diamonds$price, probs = c(0, 1/3, 2/3, 1))
+
+# Report exact category boundaries
+boundaries_table <- data.frame(
+  Variable = c("Carat Weight (U)", "Retail Price (V)"),
+  Low_Tier = c(
+    paste0("[", round(carat_cuts[1], 2), ", ", round(carat_cuts[2], 2), "]"),
+    paste0("[$", format(round(price_cuts[1], 0), big.mark = ","), ", $", format(round(price_cuts[2], 0), big.mark = ","), "]")
+  ),
+  Medium_Tier = c(
+    paste0("(", round(carat_cuts[2], 2), ", ", round(carat_cuts[3], 2), "]"),
+    paste0("($", format(round(price_cuts[2], 0), big.mark = ","), ", $", format(round(price_cuts[3], 0), big.mark = ","), "]")
+  ),
+  High_Tier = c(
+    paste0("(", round(carat_cuts[3], 2), ", ", round(carat_cuts[4], 2), "]"),
+    paste0("($", format(round(price_cuts[3], 0), big.mark = ","), ", $", format(round(price_cuts[4], 0), big.mark = ","), "]")
+  )
+)
+
+knitr::kable(boundaries_table,
+             col.names = c("Variable", "Low (1)", "Medium (2)", "High (3)"),
+             caption = "Tertile Quantile Cutoffs and Category Boundaries")
+
+# Create discretized factor variables
+carat_tier <- cut(diamonds$carat, breaks = carat_cuts,
+                  labels = c("Low", "Medium", "High"), include.lowest = TRUE)
+price_tier <- cut(diamonds$price, breaks = price_cuts,
+                  labels = c("Low", "Medium", "High"), include.lowest = TRUE)
+
+diamonds$Carat_Tier <- carat_tier
+diamonds$Price_Tier <- price_tier
+```
+
+---
+
+## 2 & 3. Empirical Joint PMF and Marginal Probability Distributions
+
+For discrete random variables $U$ (Carat Tier) and $V$ (Price Tier), the **empirical joint probability mass function (joint PMF)** is defined as the relative frequency of each cell $(u, v)$:
+
+$$p_{U,V}(u, v) = P(U = u, V = v) = \frac{n_{uv}}{n}$$
+
+where $n_{uv}$ is the count of diamonds falling simultaneously into Carat Tier $u$ and Price Tier $v$, and $n = 53,940$.
+
+The **marginal PMFs** $p_U(u)$ and $p_V(v)$ are obtained by summing across rows and columns, respectively:
+
+$$p_U(u) = P(U = u) = \sum_{v \in \{\text{Low, Med, High}\}} p_{U,V}(u, v)$$
+
+$$p_V(v) = P(V = v) = \sum_{u in \{\text{Low, Med, High}\}} p_{U,V}(u, v)$$
+
+```{r part3-joint-marginal}
+# Construct 2-way frequency table and empirical joint PMF
+joint_counts <- table(Carat = diamonds$Carat_Tier, Price = diamonds$Price_Tier)
+joint_pmf <- prop.table(joint_counts)
+
+# Add row and column sums to display marginal PMFs alongside the joint PMF
+joint_with_margins <- addmargins(joint_pmf)
+joint_df <- as.data.frame.matrix(round(joint_with_margins, 6))
+colnames(joint_df)[4] <- "Marginal p_U(u)"
+rownames(joint_df)[4] <- "Marginal p_V(v)"
+
+knitr::kable(joint_df,
+             caption = "Empirical Joint PMF p(u, v) and Marginal Distributions (n = 53,940)")
+```
+
+---
+
+## 4. Verification of Probability Axioms
+
+For $p_{U,V}(u, v)$ to be a valid joint PMF, all cell probabilities must be nonnegative and sum to $1$, and the marginal probabilities must sum to $1$ and match the row/column sums of the joint table:
+
+$$\sum_{u} \sum_{v} p_{U,V}(u, v) = 1, \qquad \sum_{u} p_U(u) = 1, \qquad \sum_{v} p_V(v) = 1$$
+
+```{r part3-verify}
+# Verify nonnegativity and total sum = 1
+all_nonneg <- all(joint_pmf >= 0)
+total_joint_sum <- sum(joint_pmf)
+
+# Compute marginal distributions separately and verify consistency
+marginal_U <- rowSums(joint_pmf)
+marginal_V <- colSums(joint_pmf)
+
+cat("All joint probabilities >= 0:", all_nonneg, "\n")
+cat("Sum of all joint probabilities:", total_joint_sum, "\n")
+cat("Sum of marginal p_U(u):", sum(marginal_U), "\n")
+cat("Sum of marginal p_V(v):", sum(marginal_V), "\n")
+cat("Max discrepancy between rowSums(joint_pmf) and prop.table(table(Carat_Tier)):",
+    max(abs(marginal_U - prop.table(table(diamonds$Carat_Tier)))), "\n")
+```
+
+* **Verification Result:** Every cell probability satisfies $p_{U,V}(u, v) \geq 0$, the nine joint cell probabilities sum identically to **$1.000000$**, and both marginal distributions $p_U(u)$ and $p_V(v)$ sum to **$1.000000$** and match the univariate empirical distributions with zero discrepancy. *(Note: Slight deviations from an exact $1/3 = 0.333333$ in the marginals occur naturally because discrete ties at quantile boundaries—such as many diamonds weighing exactly $0.50$ or $1.00$ carats—are grouped into the lower closed interval.)*
+
+---
+
+## 5. Joint Probability Calculation for Specified Ranges
+
+We compute the joint probability that a randomly selected diamond is **at least Medium in Carat weight** ($U \in \{\text{Medium}, \text{High}\}$, i.e., $\text{carat} > 0.50$) **and High in Price** ($V = \text{High}$, i.e., $\text{price} > \$4,287.33$):
+
+$$
+\begin{aligned}
+P(U \geq \text{Medium}, V = \text{High}) &= P(U = \text{Medium}, V = \text{High}) + P(U = \text{High}, V = \text{High}) \\
+&= p_{U,V}(\text{Medium}, \text{High}) + p_{U,V}(\text{High}, \text{High})
+\end{aligned}
+$$
+
+We can also compute the joint probability of a **Low-to-Medium Carat and Low-to-Medium Price** diamond ($U \leq \text{Medium}, V \leq \text{Medium}$):
+
+$$
+\begin{aligned}
+P(U \leq \text{Medium}, V \leq \text{Medium}) &= p_{U,V}(\text{Low}, \text{Low}) + p_{U,V}(\text{Low}, \text{Medium}) \\
+&\quad + p_{U,V}(\text{Medium}, \text{Low}) + p_{U,V}(\text{Medium}, \text{Medium})
+\end{aligned}
+$$
+
+```{r part3-joint-prob}
+# Calculation 1: P(Carat >= Medium AND Price == High)
+prob_med_high_carat_high_price <- joint_pmf["Medium", "High"] + joint_pmf["High", "High"]
+
+# Calculation 2: P(Carat <= Medium AND Price <= Medium)
+prob_low_med_both <- sum(joint_pmf[c("Low", "Medium"), c("Low", "Medium")])
+
+cat("P(Carat in {Medium, High} and Price == High):", round(prob_med_high_carat_high_price, 6), "\n")
+cat("P(Carat in {Low, Medium} and Price in {Low, Medium}):", round(prob_low_med_both, 6), "\n")
+```
+
+* **Interpretation:** Approximately **$33.33\%$** ($0.3333$) of all diamonds have both a Medium-or-High carat weight ($> 0.50\text{ ct}$) and a High retail price ($> \$4,287.33$), whereas **$63.76\%$** ($0.6376$) fall within the Low-to-Medium range on both carat weight and price simultaneously.
+
+---
+
+## 6. Visualization and Interpretation of the Joint Distribution
+
+```{r part3-visualizations, fig.width=7, fig.height=4.2}
+# Prepare dataframe for ggplot2 heatmap
+joint_plot_df <- as.data.frame(joint_pmf)
+colnames(joint_plot_df) <- c("Carat_Tier", "Price_Tier", "Probability")
+
+# Heatmap of the Empirical Joint PMF p(u, v)
+ggplot(joint_plot_df, aes(x = Price_Tier, y = Carat_Tier, fill = Probability)) +
+  geom_tile(color = "white", linewidth = 1.5) +
+  geom_text(aes(label = sprintf("%.4f\n(%.1f%%)", Probability, Probability * 100)),
+            color = "#4A072B", fontface = "bold", size = 3.8) +
+  scale_fill_gradient(low = "#FFE4EC", high = "#E0218A", name = "Joint Prob\np(u, v)") +
+  labs(title = "Empirical Joint PMF Heatmap: Carat Tier (U) vs. Price Tier (V)",
+       x = "Price Tier (V)", y = "Carat Weight Tier (U)") +
+  theme_barbie()
+```
+
+### Statistical Interpretation of the Observed Pattern
+* **Strong Positive Diagonal Concentration:** The heatmap reveals a pronounced diagonal concentration of probability mass along $(\text{Low}, \text{Low}) = 0.3199$, $(\text{Medium}, \text{Medium}) = 0.2729$, and $(\text{High}, \text{High}) = 0.2954$. Together, these three diagonal cells account for **$88.81\%$** of the entire dataset.
+* **Near-Zero Off-Diagonal Extremes:** The opposite corner cells—$(\text{Low Carat}, \text{High Price}) = 0.0000$ and $(\text{High Carat}, \text{Low Price}) = 0.0000$—contain zero probability mass. This demonstrates a strong positive dependence between diamond weight and retail price: light diamonds rarely or never fall in the top-tier price category, and heavy diamonds rarely or never fall in the lowest price tier.
+
+---
+
+# Part IV. Conditional Distributions and Stochastic Independence
+
+## A. Conditional Distributions (Discrete PMFs)
+
+Using the joint PMF $p_{U,V}(u,v)$ from Part III, the conditional PMF of Price Tier $V$ given Carat Tier $U=u$ is
+
+$$p_{V\mid U}(v\mid u)=P(V=v\mid U=u)=\frac{p_{U,V}(u,v)}{p_U(u)}, \qquad p_U(u)>0.$$
+
+```{r part4a-cond-pmf}
+cond_pmf_V_given_U <- prop.table(joint_counts, margin = 1)
+cond_pmf_display <- addmargins(cond_pmf_V_given_U, margin = 2)
+cond_df <- as.data.frame.matrix(round(cond_pmf_display, 6))
+colnames(cond_df)[ncol(cond_df)] <- "Row Sum"
+
+knitr::kable(cond_df,
+             caption = "Conditional PMF P(Price Tier = v | Carat Tier = u)")
+```
+
+### Interpretation Across Conditioning Categories
+* **Given Low Carat ($U=\text{Low}$, $\leq 0.50$ ct):** $91.14\%$ are Low priced, $8.86\%$ are Medium, and none are High.
+* **Given Medium Carat ($U=\text{Medium}$, $0.50$–$1.00$ ct):** $4.23\%$ are Low, $84.07\%$ are Medium, and $11.69\%$ are High.
+* **Given High Carat ($U=\text{High}$, $>1.00$ ct):** none are Low, $8.96\%$ are Medium, and $91.04\%$ are High.
+
+## B. Conditional Distributions for Continuous Variables
+
+For Retail Price $X$ given Cut Quality $C=c$, the empirical conditional moments are
+
+$$E[X\mid C=c]=\frac{1}{n_c}\sum_{i:C_i=c}x_i,$$
+
+$$\operatorname{Var}(X\mid C=c)=\frac{1}{n_c}\sum_{i:C_i=c}(x_i-E[X\mid C=c])^2.$$
+
+```{r part4b-cond-cont}
+cond_cont_stats <- do.call(rbind, lapply(levels(diamonds$cut), function(c_lvl) {
+  sub_x <- diamonds$price[diamonds$cut == c_lvl]
+  mu_c <- mean(sub_x)
+  var_c <- mean((sub_x - mu_c)^2)
+  data.frame(
+    Cut_Category = c_lvl,
+    Count = length(sub_x),
+    Cond_Mean = round(mu_c, 2),
+    Cond_Median = round(median(sub_x), 2),
+    Cond_Variance = round(var_c, 2),
+    Cond_SD = round(sqrt(var_c), 2)
+  )
+}))
+
+knitr::kable(cond_cont_stats,
+             col.names = c("Cut Quality (c)", "n_c", "E[X | C=c]", "Median(X | C=c)",
+                           "Var(X | C=c)", "SD(X | C=c)"),
+             caption = "Conditional Moments of Price Given Cut Quality")
+```
+
+```{r part4b-plots, fig.width=7, fig.height=4.2}
+ggplot(diamonds, aes(x = price, color = cut, fill = cut)) +
+  geom_density(alpha = 0.18, linewidth = 1) +
+  scale_color_manual(values = barbie_palette, name = "Cut Quality") +
+  scale_fill_manual(values = barbie_palette, name = "Cut Quality") +
+  labs(title = "Conditional Density Distributions f(Price | Cut Quality)",
+       x = "Retail Price (USD)", y = "Conditional Density") +
+  theme_barbie()
+
+ggplot(diamonds, aes(x = price, fill = cut)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 30,
+                 color = "white", alpha = 0.85, show.legend = FALSE) +
+  facet_wrap(~ cut, ncol = 3) +
+  scale_fill_manual(values = barbie_palette) +
+  labs(title = "Conditional Histograms of Retail Price Across Cut Categories",
+       x = "Retail Price (USD)", y = "Density") +
+  theme_barbie() +
+  theme(strip.text = element_text(color = "#9E1963", face = "bold"))
+```
+
+### Comparison and Interpretation of Conditional Moments
+* All five conditional price distributions are strongly right-skewed, with long upper tails.
+* `Premium` has the highest conditional mean, \$4,584.26, followed by `Fair` at \$4,358.76. `Ideal` has the lowest mean, \$3,457.54.
+* `Premium` has the largest conditional variance, 18,914,212.21 USD$^2$, while `Fair` has 12,668,479.32 USD$^2$.
+
+## C. Stochastic Independence
+
+Two discrete variables are independent if
+
+$$p_{U,V}(u,v)=p_U(u)p_V(v) \quad \text{for every }(u,v).$$
+
+Equivalently, each conditional PMF must equal the corresponding marginal PMF.
+
+```{r part4c-independence}
+expected_indep_pmf <- outer(marginal_U, marginal_V)
+diff_matrix <- joint_pmf - expected_indep_pmf
+
+indep_comp_df <- data.frame(
+  Carat_Tier = rep(rownames(joint_pmf), times = ncol(joint_pmf)),
+  Price_Tier = rep(colnames(joint_pmf), each = nrow(joint_pmf)),
+  Observed_Joint = round(as.vector(joint_pmf), 6),
+  Product_Marginals = round(as.vector(expected_indep_pmf), 6),
+  Difference = round(as.vector(diff_matrix), 6)
+)
+
+knitr::kable(indep_comp_df,
+             col.names = c("Carat (u)", "Price (v)", "Observed p(u,v)",
+                           "p_U(u)p_V(v)", "Difference"),
+             caption = "Observed Joint PMF versus the Independence Product")
+
+chisq_res <- chisq.test(joint_counts)
+cat("Max absolute deviation:", round(max(abs(diff_matrix)), 6), "\n")
+cat("Chi-square statistic:", round(chisq_res$statistic, 2), "with df =", chisq_res$parameter,
+    "and p-value", format.pval(chisq_res$p.value), "\n")
+```
+
+### Conclusion on Stochastic Independence
+Carat Tier and Price Tier are not independent. The conditional probability $P(V=\text{High}\mid U=\text{High})=0.9104$ differs substantially from $P(V=\text{High})=0.3333$, and the maximum PMF deviation is $0.2028$. The Pearson chi-square test gives $\chi^2=75,547$ with 4 degrees of freedom and $p<2.2\times10^{-16}$, so independence is overwhelmingly rejected.
+
+## D. Sums of Independent Random Variables
+
+Let $L$ denote diamond length and $W$ denote diamond width in millimeters.
+
+```{r part4d-sums}
+set.seed(2026)
+
+L_obs <- diamonds$x
+W_obs <- diamonds$y
+N_sim <- length(L_obs)
+
+S_paired <- L_obs + W_obs
+L_indep <- sample(L_obs, size = N_sim, replace = TRUE)
+W_indep <- sample(W_obs, size = N_sim, replace = TRUE)
+S_indep <- L_indep + W_indep
+
+sum_comp_table <- data.frame(
+  Distribution = c("Paired Sum: L + W (Dependent)",
+                   "Independent Sum: L* + W* (Independent)"),
+  Mean = round(c(mean(S_paired), mean(S_indep)), 4),
+  Variance = round(c(var(S_paired), var(S_indep)), 4),
+  SD = round(c(sd(S_paired), sd(S_indep)), 4),
+  IQR = round(c(IQR(S_paired), IQR(S_indep)), 4),
+  Min = round(c(min(S_paired), min(S_indep)), 4),
+  Max = round(c(max(S_paired), max(S_indep)), 4)
+)
+
+knitr::kable(sum_comp_table,
+             caption = "Comparison of Paired and Independently Constructed Sums")
+
+cat("Covariance of paired L and W:", round(cov(L_obs, W_obs), 6), "\n")
+cat("Formula under independence: Var(L*) + Var(W*) =",
+    round(var(L_obs) + var(W_obs), 4), "\n")
+cat("Observed independent-sum variance:", round(var(S_indep), 4), "\n")
+```
+
+```{r part4d-plots, fig.width=7, fig.height=4.2}
+df_sums <- rbind(
+  data.frame(Sum = S_paired, Type = "Paired: L + W (Dependent)"),
+  data.frame(Sum = S_indep, Type = "Independent: L* + W* (Independent)")
+)
+
+ggplot(df_sums, aes(x = Sum, fill = Type)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 40,
+                 color = "white", alpha = 0.75, position = "identity") +
+  facet_wrap(~ Type, ncol = 1, scales = "free_y") +
+  scale_fill_manual(values = c("#FF69B4", "#E0218A")) +
+  labs(title = "Paired versus Empirically Independent Sums",
+       x = "Sum in Millimeters", y = "Density") +
+  theme_barbie() +
+  theme(legend.position = "none", strip.text = element_text(color = "#9E1963", face = "bold"))
+```
+
+### Comparison and Theoretical Discussion
+* **Same Mean, Different Variance:** By linearity of expectation, $E[L+W]=E[L]+E[W]$ regardless of independence. The reproducible paired and independent sums therefore have nearly the same mean, approximately $11.466$ mm and $11.471$ mm.
+* The empirical paired sample variance is $\operatorname{Var}(S_{\text{paired}})=5.0604$ mm$^2$ (SD $=2.2495$ mm). The independently resampled sum has variance $2.6286$ mm$^2$ (SD $=1.6213$ mm).
+* The observed covariance is $\operatorname{Cov}(L,W)=1.248789$ mm$^2$. Thus,
+
+$$
+\operatorname{Var}(L+W)
+=\operatorname{Var}(L)+\operatorname{Var}(W)+2\operatorname{Cov}(L,W)
+=5.060397\text{ mm}^2.
+$$
+
+For the independent construction, the covariance term is removed, giving
+
+$$
+\operatorname{Var}(L^*+W^*)=\operatorname{Var}(L^*)+\operatorname{Var}(W^*)
+\approx 2.6286\text{ mm}^2.
+$$
+
+* **MGF Multiplication Property:** If $L^*$ and $W^*$ are independent, their sum has MGF
+
+$$
+M_{L^*+W^*}(t)
+=E[e^{t(L^*+W^*)}]
+=E[e^{tL^*}]E[e^{tW^*}]
+=M_{L^*}(t)M_{W^*}(t).
+$$
+
+For the original paired variables $L$ and $W$, positive dependence generally prevents this factorization:
+
+$$E[e^{t(L+W)}]\neq E[e^{tL}]E[e^{tW}],$$
+
+so their marginal distributions alone do not determine the distribution of the sum.
+
+---
+
+# Part V. Limit Theorems
+
+For this section, we select **Retail Price ($X$ = `price`)** as our strictly nonnegative quantitative random variable ($X \geq 326 > 0$). From Part II, its empirical population parameters across all $N = 53,940$ observations are:
+* **Empirical Population Mean:** $\mu = E[X] = \$3,932.80$
+* **Empirical Population Variance & SD:** $\sigma^2 = \text{Var}(X) = 15,915,334.77\text{ USD}^2$, $\sigma = \$3,989.40$
+
+---
+
+## A. Markov's and Chebyshev's Inequalities
+
+### 1. Markov's Inequality
+For any nonnegative random variable $X \geq 0$ and any positive constant $a > 0$, **Markov's inequality** states:
+
+$$P(X \geq a) \leq \frac{E[X]}{a}$$
+
+We choose a positive threshold of **$a = \$10,000$** (representing luxury-tier diamonds):
+
+$$P(X \geq 10,000) \leq \frac{3,932.80}{10,000} = 0.3933$$
+
+### 2. Chebyshev's Inequality
+For any random variable $X$ with finite mean $\mu$ and variance $\sigma^2$, and any positive deviation $k > 0$, **Chebyshev's inequality** states:
+
+$$P(|X - \mu| \geq k) \leq \frac{\sigma^2}{k^2}$$
+
+We choose a deviation threshold of **$k = \$8,000$** (approximately $2.005$ standard deviations from the mean):
+
+$$P(|X - 3,932.80| \geq 8,000) \leq \frac{15,915,334.77}{8,000^2} = \frac{15,915,334.77}{64,000,000} \approx 0.2487$$
+
+```{r part5a-inequalities}
+X_price <- diamonds$price
+mu_X <- mean(X_price)
+var_X <- mean((X_price - mu_X)^2) # Exact empirical population variance
+
+# 1. Markov's Inequality: P(X >= 10,000)
+a_thresh <- 10000
+markov_bound <- mu_X / a_thresh
+empirical_markov <- mean(X_price >= a_thresh)
+
+# 2. Chebyshev's Inequality: P(|X - mu| >= 8,000)
+k_dev <- 8000
+chebyshev_bound <- var_X / (k_dev^2)
+empirical_chebyshev <- mean(abs(X_price - mu_X) >= k_dev)
+
+# Summary comparison table
+ineq_table <- data.frame(
+  Inequality = c("Markov's Inequality", "Chebyshev's Inequality"),
+  Event = c("P(X >= $10,000)", "P(|X - mu| >= $8,000)"),
+  Theoretical_Upper_Bound = round(c(markov_bound, chebyshev_bound), 4),
+  Empirical_Probability = round(c(empirical_markov, empirical_chebyshev), 4),
+  Slack_Difference = round(c(markov_bound - empirical_markov,
+                             chebyshev_bound - empirical_chebyshev), 4)
+)
+
+knitr::kable(ineq_table,
+             col.names = c("Inequality", "Target Event", "Theoretical Upper Bound",
+                           "Empirical Probability", "Bound - Empirical"),
+             caption = "Comparison of Markov and Chebyshev Theoretical Bounds vs. Empirical Probabilities")
+```
+
+### 3 & 4. Comparison and Explanation of Conservative Bounds
+* **Comparison:** Both theoretical bounds hold without violation:
+  * For Markov's inequality, the upper bound is **$0.3933$**, whereas the actual empirical proportion of diamonds priced at $\$10,000$ or higher is **$0.0968$** ($9.68\%$).
+  * For Chebyshev's inequality, the upper bound is **$0.2487$**, while the empirical proportion deviating by at least $\$8,000$ from the mean is **$0.0686$** ($6.86\%$).
+* **Why They Provide Bounds Rather Than Exact Probabilities:** Markov's inequality uses *only* the first moment ($\mu$) and nonnegativity, while Chebyshev's inequality uses *only* the first two moments ($\mu$ and $\sigma^2$). Because neither inequality assumes a specific distributional shape (such as normality or exponential decay), both must remain valid even for worst-case, adversarial probability distributions that place extreme probability mass right at the boundary thresholds. Consequently, they guarantee safe, distribution-free upper limits rather than tight, exact probabilities.
+
+---
+
+## B. Weak Law of Large Numbers (WLLN)
+
+### Sampling Rationale (i.i.d. Draws via Resampling with Replacement)
+Raw rows in a real-world retail dataset may contain subtle ordering, batch, or listing dependencies, so we do not automatically assume the original observations are independent. Instead, by **resampling with replacement** (`replace = TRUE`) from the empirical distribution $\widehat{F}_X$, each simulated draw $X_1^*, X_2^*, \dots, X_n^*$ is guaranteed to be **independent and identically distributed (i.i.d.)** with true underlying mean $E[X_i^*] = \mu = \$3,932.80$ and variance $\text{Var}(X_i^*) = \sigma^2 = 15,915,334.77$.
+
+According to the **Weak Law of Large Numbers (WLLN)**, for any $\epsilon > 0$, the sample mean $\overline{X}_n = \frac{1}{n}\sum_{i=1}^n X_i^*$ converges in probability to $\mu$ as $n \to \infty$:
+
+$$\lim_{n \to \infty} P\big(|\overline{X}_n - \mu| \geq \epsilon\big) = 0$$
+
+```{r part5b-wlln}
+set.seed(2026)
+
+R_reps <- 2000  # Exceeds the minimum 1,000 repetitions requirement
+sample_sizes <- c(10, 30, 50, 100, 500)
+epsilon <- 500  # Tolerance window: within +/- $500 of the true mean
+
+# Simulate sample means across different sample sizes
+wlln_results <- lapply(sample_sizes, function(n_curr) {
+  x_bars <- replicate(R_reps, mean(sample(X_price, size = n_curr, replace = TRUE)))
+  data.frame(
+    n = n_curr,
+    Sample_Mean = x_bars
+  )
+})
+wlln_df <- do.call(rbind, wlln_results)
+wlln_df$n_factor <- factor(paste0("n = ", wlln_df$n), levels = paste0("n = ", sample_sizes))
+
+# Summary statistics showing concentration around mu as n grows
+wlln_summary <- do.call(rbind, lapply(sample_sizes, function(n_curr) {
+  sub_means <- wlln_df$Sample_Mean[wlln_df$n == n_curr]
+  data.frame(
+    Sample_Size_n = n_curr,
+    Mean_of_Xbar = round(mean(sub_means), 2),
+    SD_of_Xbar = round(sd(sub_means), 2),
+    Theoretical_SE = round(sqrt(var_X / n_curr), 2),
+    Prob_Exceed_Eps = round(mean(abs(sub_means - mu_X) >= epsilon), 4)
+  )
+}))
+
+knitr::kable(wlln_summary,
+             col.names = c("Sample Size (n)", "E[X_bar]", "Empirical SD(X_bar)",
+                           "Theoretical sigma/sqrt(n)", "P(|X_bar - mu| >= $500)"),
+             caption = "Weak Law of Large Numbers: Concentration of Sample Means Across 2,000 Repetitions")
+```
+
+```{r part5b-plot, fig.width=7, fig.height=4.3}
+# Boxplot & Jitter visualization of sample mean concentration around mu
+ggplot(wlln_df, aes(x = n_factor, y = Sample_Mean, fill = n_factor)) +
+  geom_boxplot(alpha = 0.85, color = "#8B005D", outlier.color = "#E0218A", show.legend = FALSE) +
+  geom_hline(yintercept = mu_X, color = "#8B005D", linetype = "dashed", linewidth = 1.1) +
+  annotate("text", x = 4.6, y = mu_X + 450, label = "Empirical Mean mu = $3,932.80",
+           color = "#8B005D", fontface = "bold", size = 3.3) +
+  scale_fill_manual(values = barbie_palette) +
+  labs(title = "Weak Law of Large Numbers: Sample Means Concentrating Around mu",
+       subtitle = "2,000 i.i.d. bootstrap repetitions per sample size n",
+       x = "Sample Size (n)", y = "Simulated Sample Mean (USD)") +
+  theme_barbie()
+```
+
+### Findings in Relation to the Weak Law of Large Numbers
+* **Shrinking Dispersion:** As $n$ increases from $10$ to $500$, the empirical standard error of $\overline{X}_n$ drops sharply from **$\$1,254.23$** to **$\$178.41$**, closely tracking the theoretical rate $\sigma / \sqrt{n}$.
+* **Convergence in Probability:** For a tolerance of $\epsilon = \$500$, the tail probability $P(|\overline{X}_n - \mu| \geq 500)$ falls monotonically from **$0.6925$** at $n = 10$, to **$0.4910$** at $n = 30$, **$0.3715$** at $n = 50$, **$0.2145$** at $n = 100$, and **$0.0050$** at $n = 500$. Visually, the boxplots tighten into a narrow band directly on top of $\mu = \$3,932.80$, empirically demonstrating convergence in probability.
+
+---
+
+## C. Central Limit Theorem (CLT)
+
+While the WLLN tells us *where* $\overline{X}_n$ converges, the **Central Limit Theorem (CLT)** describes the asymptotic *shape* of its fluctuations. Even though individual diamond prices $X_i^*$ are heavily right-skewed, the standardized sample mean
+
+$$Z_n = \frac{\overline{X}_n - \mu}{\sigma / \sqrt{n}}$$
+
+converges in distribution to a **Standard Normal** random variable $Z \sim N(0, 1)$ as $n \to \infty$:
+
+$$Z_n \xrightarrow{d} N(0, 1)$$
+
+```{r part5c-clt}
+sigma_X <- sqrt(var_X)
+
+# Standardize the simulated sample means from Section B for n = 10, 30, 50, 100
+clt_sizes <- c(10, 30, 50, 100)
+clt_df <- subset(wlln_df, n %in% clt_sizes)
+clt_df$Z_n <- (clt_df$Sample_Mean - mu_X) / (sigma_X / sqrt(clt_df$n))
+clt_df$n_factor <- factor(paste0("n = ", clt_df$n), levels = paste0("n = ", clt_sizes))
+
+# Compare moments of Z_n against Standard Normal N(0, 1) (Mean = 0, SD = 1, Skewness = 0)
+clt_moments <- do.call(rbind, lapply(clt_sizes, function(n_curr) {
+  z_vals <- clt_df$Z_n[clt_df$n == n_curr]
+  skew_z <- mean(((z_vals - mean(z_vals)) / sd(z_vals))^3)
+  data.frame(
+    Sample_Size_n = n_curr,
+    Mean_Z = round(mean(z_vals), 4),
+    SD_Z = round(sd(z_vals), 4),
+    Skewness_Z = round(skew_z, 4)
+  )
+}))
+
+knitr::kable(clt_moments,
+             col.names = c("Sample Size (n)", "Empirical Mean(Z_n)",
+                           "Empirical SD(Z_n)", "Empirical Skewness(Z_n)"),
+             caption = "Convergence of Standardized Sample Means Z_n Toward N(0, 1)")
+```
+
+```{r part5c-plot, fig.width=7, fig.height=4.5}
+# Faceted histograms of Z_n overlaid with the theoretical Standard Normal N(0, 1) PDF
+ggplot(clt_df, aes(x = Z_n)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 30, fill = "#FF85A2", color = "white", alpha = 0.85) +
+  stat_function(fun = dnorm, args = list(mean = 0, sd = 1), color = "#8B005D", linewidth = 1.2) +
+  facet_wrap(~ n_factor, ncol = 2) +
+  labs(title = "Central Limit Theorem: Standardized Sample Means Z_n vs. N(0, 1)",
+       subtitle = "Pink bars = Simulated Z_n (2,000 reps) | Berry curve = Theoretical Standard Normal PDF",
+       x = "Standardized Sample Mean (Z_n)", y = "Density") +
+  theme_barbie() +
+  theme(strip.text = element_text(color = "#9E1963", face = "bold", size = 10))
+```
+
+### CLT Probability Approximation vs. Simulated Empirical Probability
+
+---
+
+# References and Reproducibility
+
+## 1. Dataset and Software Citations
+
+1. **Dataset Source:** Wickham, H. (2016). *ggplot2: Elegant Graphics for Data Analysis* (`diamonds` dataset, $n = 53,940$). Springer-Verlag New York. Available at: https://tidyverse.org
+2. **Statistical Computing Environment:** R Core Team (2025). *R: A Language and Environment for Statistical Computing*. R Foundation for Statistical Computing, Vienna, Austria. Available at: https://r-project.org
+3. **Probability & Limit Theorem Theory:** Casella, G., & Berger, R. L. (2002). *Statistical Inference* (2nd ed.). Duxbury Press. (Reference for CDF transformations, LOTUS, MGF properties, Markov/Chebyshev inequalities, WLLN, and CLT).
+
+## 2. Reproducibility Statement
+
+All analyses, summary tables, visualizations, and Monte Carlo bootstrap simulations ($R = 2,000$ repetitions) in this report are 100% reproducible. The entire document is self-contained in R Markdown (`SA2.Rmd`) using built-in package data (`ggplot2::diamonds`) and a fixed random number generator seed (`set.seed(2026)`).
+
+```{r session-info}
+# Document R version and loaded package versions for full reproducibility
+sessionInfo()
+```
